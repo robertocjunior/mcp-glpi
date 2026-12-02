@@ -31,7 +31,7 @@ const EXPECTED_TOOLS = [
   'glpi_get_ticket_satisfaction', 'glpi_create_ticket', 'glpi_update_ticket', 'glpi_set_ticket_status',
   'glpi_delete_ticket', 'glpi_add_followup', 'glpi_add_task', 'glpi_add_solution', 'glpi_assign_ticket',
   'glpi_link_tickets', 'glpi_add_ticket_validation', 'glpi_set_validation_status', 'glpi_upload_document',
-  'glpi_attach_document_to_ticket', 'glpi_merge_tickets',
+  'glpi_attach_document_to_ticket', 'glpi_download_document', 'glpi_merge_tickets',
   // itil
   'glpi_list_problems', 'glpi_get_problem', 'glpi_create_problem', 'glpi_update_problem',
   'glpi_list_changes', 'glpi_get_change', 'glpi_create_change', 'glpi_update_change',
@@ -165,9 +165,10 @@ test('catalogue size stays under its ceiling', async () => {
   // glpi_assign_ticket replaces or removes actors, on changes and problems too
   // (itemtype, mode), and a change validation can be answered (itemtype).
   const full = JSON.stringify({ tools: await listNames() }).length;
-  assert.ok(full <= 27_500, `full catalogue: ${full} chars`);
+  // fork: glpi_download_document (read-only, ~600 chars).
+  assert.ok(full <= 28_200, `full catalogue: ${full} chars`);
   const readOnly = JSON.stringify({ tools: await listNames(parseRegistryOptions({ GLPI_READ_ONLY: '1' })) }).length;
-  assert.ok(readOnly <= 13_500, `GLPI_READ_ONLY=1 catalogue: ${readOnly} chars`);
+  assert.ok(readOnly <= 14_200, `GLPI_READ_ONLY=1 catalogue: ${readOnly} chars`);
   assert.ok(INSTRUCTIONS.length <= 2_500, `instructions: ${INSTRUCTIONS.length} chars`);
 });
 
@@ -275,7 +276,7 @@ test('GLPI_READ_ONLY=1 lists the read-only tools and the session switches; write
     .map((d) => d.name)
     .sort();
   assert.deepEqual(tools.map((t) => t.name).sort(), expected);
-  assert.equal(expected.length, 24);
+  assert.equal(expected.length, 25);
   const sessionSwitches = ['glpi_set_active_entity', 'glpi_set_active_profile'];
   for (const t of tools) {
     if (sessionSwitches.includes(t.name)) {
@@ -307,7 +308,7 @@ test('GLPI_TOOLSETS=tickets lists the tickets toolset plus the always-on core', 
   const tools = await listNames(parseRegistryOptions({ GLPI_TOOLSETS: 'tickets' }));
   const expected = ALL_TOOLS.filter((d) => d.toolset === 'tickets' || d.toolset === 'core').map((d) => d.name).sort();
   assert.deepEqual(tools.map((t) => t.name).sort(), expected);
-  assert.equal(expected.length, 25);
+  assert.equal(expected.length, 26);
   const core = ALL_TOOLS.filter((d) => d.toolset === 'core').map((d) => d.name).sort();
   assert.deepEqual(core, [
     'glpi_count', 'glpi_get_item', 'glpi_get_session_info', 'glpi_list_items', 'glpi_list_search_options', 'glpi_search_v2',

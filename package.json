@@ -1,7 +1,7 @@
 {
   "name": "mcp-glpi",
-  "version": "4.3.0",
-  "description": "MCP Server for GLPI - IT Service Management for Claude. Multi-criteria search, pagination, dynamic field resolution, ticket timeline, ITIL coverage (incidents, problems, changes, validations), asset CMDB, reporting.",
+  "version": "4.4.0",
+  "description": "MCP Server for GLPI - IT Service Management for Claude. Multi-criteria search, pagination, dynamic field resolution, ticket timeline, attachment download, ITIL coverage (incidents, problems, changes, validations), asset CMDB, reporting.",
   "main": "dist/lib.js",
   "types": "dist/lib.d.ts",
   "exports": {
@@ -16,6 +16,7 @@
   },
   "scripts": {
     "build": "tsc",
+    "prepare": "npm run build",
     "watch": "tsc --watch",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
@@ -42,6 +43,7 @@
     "assets",
     "inventory",
     "cmdb",
+    "attachments",
     "knowledge-base",
     "contracts",
     "projects",
@@ -55,12 +57,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GMS64260/mcp-glpi.git"
+    "url": "git+https://github.com/robertocjunior/mcp-glpi.git"
   },
   "bugs": {
-    "url": "https://github.com/GMS64260/mcp-glpi/issues"
+    "url": "https://github.com/robertocjunior/mcp-glpi/issues"
   },
-  "homepage": "https://github.com/GMS64260/mcp-glpi#readme",
+  "homepage": "https://github.com/robertocjunior/mcp-glpi#readme",
   "engines": {
     "node": ">=20"
   },
@@ -82,5 +84,8 @@
     "LICENSE",
     "README.md",
     "CHANGELOG.md"
+  ],
+  "contributors": [
+    "Roberto C Júnior (https://github.com/robertocjunior)"
   ]
 }

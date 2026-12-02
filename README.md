@@ -1,16 +1,26 @@
 # mcp-glpi
 
+> **About this fork.** This is a fork of
+> [GMS64260/mcp-glpi](https://github.com/GMS64260/mcp-glpi) (MIT). It adds
+> `glpi_download_document`, which reads the files behind GLPI Documents
+> (ticket attachments and pasted screenshots) so the assistant can actually
+> see them: images come back as images, small text files as text, and every
+> file can be saved to a local directory. See
+> [Reading attachments and pasted images](#reading-attachments-and-pasted-images).
+> Everything else follows upstream; fixes that are not fork-specific are
+> worth sending upstream too.
+
 A [Model Context Protocol](https://modelcontextprotocol.io/) server for
 [GLPI](https://glpi-project.org/), the open-source IT service management
 suite. It gives an AI assistant (Claude Desktop, Claude Code, Cursor, Open
-WebUI, any MCP client) 46 tools over the GLPI REST API: tickets and their
-timeline, problems, changes, validations, assets and every other common
+WebUI, any MCP client) 49 tools over the GLPI REST API: tickets and their
+timeline, attachments, problems, changes, validations, assets and every other common
 itemtype, users and groups, the knowledge base, multi-criteria search and
 reporting. Outputs are compact JSON built for a model's context window, write
 tools are annotated and can be switched off with one variable, and the 50
 tool names of v3 keep working as hidden aliases.
 
-Version 4.1.0. See [CHANGELOG.md](./CHANGELOG.md) for the release notes and
+Version 4.4.0. See [CHANGELOG.md](./CHANGELOG.md) for the release notes and
 [Upgrading from 3.x](#upgrading-from-3x) below.
 
 ## Install and configure
@@ -54,6 +64,34 @@ claude mcp add glpi \
 
 The server opens a GLPI session at startup (or on the first call if GLPI is
 unreachable then) and closes it when the client disconnects.
+
+### Running this fork
+
+This fork is not published on npm (`npx -y mcp-glpi` installs upstream).
+Run it straight from GitHub, which builds it on first install:
+
+```json
+{
+  "mcpServers": {
+    "glpi": {
+      "command": "npx",
+      "args": ["-y", "github:robertocjunior/mcp-glpi"],
+      "env": {
+        "GLPI_URL": "https://glpi.example.com",
+        "GLPI_APP_TOKEN": "your-app-token",
+        "GLPI_USER_TOKEN": "your-user-token",
+        "GLPI_DOWNLOAD_DIR": "/home/me/glpi-downloads"
+      }
+    }
+  }
+}
+```
+
+or from a local clone (`git clone`, `npm install`, `npm run build`) with
+`"command": "node", "args": ["/path/to/mcp-glpi/dist/index.js"]`. In
+Docker, mount the download directory into the container
+(`-v /host/dir:/downloads -e GLPI_DOWNLOAD_DIR=/downloads`), otherwise saved
+files stay inside it.
 
 ### Streamable HTTP: Open WebUI and other web clients
 
@@ -124,8 +162,9 @@ See [Security notes](#security-notes) before exposing the port.
 | `GLPI_MAX_CONCURRENCY` | `8` | Maximum GLPI calls in flight for the whole process. Positive integer (`0` is refused at startup) |
 | `GLPI_DEBUG` | off | Any value: log retries and re-authentication to stderr, keep raw search options in memory |
 | `GLPI_TOOLSETS` | `all` | Comma-separated toolsets to register on top of `core`, which is always registered (see [Tool catalogue](#tool-catalogue)); unknown names are ignored with a warning |
-| `GLPI_READ_ONLY` | off | `1`/`true`/`yes`/`on`: register only the 22 read-only tools and the 2 `session` switches, which change the session context, not GLPI data (24) |
+| `GLPI_READ_ONLY` | off | `1`/`true`/`yes`/`on`: register only the 23 read-only tools and the 2 `session` switches, which change the session context, not GLPI data (25) |
 | `GLPI_LEGACY_TOOLS` | off | `1`/`true`/`yes`/`on`: also list the 50 v3 aliases in `tools/list` (they are callable either way) |
+| `GLPI_DOWNLOAD_DIR` | none | Directory `glpi_download_document` saves files to (`<id>_<file name>`, or `ticket_<id>/` per ITIL object). Unset: images and small text files are still returned inline, other files cannot be fetched |
 | `GLPI_UPLOAD_DIR` | none | Directory `glpi_upload_document` may read `file_path` from. Unset: uploads by path are refused, `content_base64` still works |
 | `MCP_TRANSPORT` | `stdio` | `stdio` or `http` |
 | `MCP_HTTP_HOST` | `127.0.0.1` | HTTP bind address |
@@ -172,17 +211,17 @@ status 2; set `GLPI_DEBUG` for the stack trace of other startup failures.
 
 ## Tool catalogue
 
-48 tools in 9 toolsets: `core`, `tickets`, `itil`, `assets`, `users`,
+49 tools in 9 toolsets: `core`, `tickets`, `itil`, `assets`, `users`,
 `admin`, `session`, `kb`, `stats`. **`core`** (`glpi_list_items`,
 `glpi_get_item`, `glpi_search_v2`, `glpi_count`, `glpi_list_search_options`,
 `glpi_get_session_info`) is always registered, whatever `GLPI_TOOLSETS` says:
-`GLPI_TOOLSETS=tickets` lists the 19 ticket tools and these 6. **W** marks
+`GLPI_TOOLSETS=tickets` lists the 20 ticket tools and these 6. **W** marks
 write tools (removed by `GLPI_READ_ONLY=1`); the others carry
 `readOnlyHint: true`. The two `session` switches are kept in read-only mode
 and carry `destructiveHint: false`. Updates, status changes, assignments and
 deletes carry `destructiveHint: true`. Every tool rejects unknown arguments.
 
-### `tickets` (19)
+### `tickets` (20)
 
 | Tool | | Main parameters | What it does |
 |---|---|---|---|
@@ -204,6 +243,7 @@ deletes carry `destructiveHint: true`. Every tool rejects unknown arguments.
 | `glpi_set_validation_status` | W | `validation_id`, `itemtype` (`Ticket` default, `Change`), `status` (`accepted` / `refused`), `comment_validation` | Accept or refuse a validation; a refusal needs a comment. The answer is read back: if GLPI kept the validation as it was (the account is not the approver), the call fails instead of reporting success |
 | `glpi_upload_document` | W | `content_base64` + `filename`, or `file_path`; `name`, `ticket_id` | Upload a Document (max 20 MB), optionally attached to a ticket |
 | `glpi_attach_document_to_ticket` | W | `ticket_id`, `document_id` | Link an existing Document to a ticket |
+| `glpi_download_document` | | `document_id`, or `ticket_id` + `itemtype`; `inline`, `save` | Read the file of one Document, or of every Document linked to a Ticket, Change or Problem (see [Reading attachments](#reading-attachments-and-pasted-images)) |
 | `glpi_merge_tickets` | W | `target_id`, `source_ids` (max 20), `copy`, `source_action`, `dry_run` | GLPI's merge (see below) |
 
 **Merging tickets.** GLPI's own "Merge" action is not in its REST API;
@@ -219,6 +259,42 @@ followup "Merged into ticket #N." and is moved to the trash like GLPI does
 the first write, so a wrong id changes nothing; a source whose copy fails is
 neither linked nor trashed, and the result says what was already copied.
 `dry_run: true` returns, per source, what would be copied.
+
+### Reading attachments and pasted images
+
+`glpi_download_document` fetches the bytes of a Document
+(`GET /Document/:id` with `Accept: application/octet-stream`):
+
+- `document_id`: one Document. Images pasted into a ticket, followup or task
+  appear in the HTML as `/front/document.send.php?docid=N` (use
+  `raw_html: true` to see them); `N` is the `document_id`.
+- `ticket_id` (+ `itemtype`, default `Ticket`): every Document linked to that
+  object. GLPI links pasted images and timeline attachments to the ITIL
+  object itself, so one call gets them all.
+
+What comes back:
+
+| File | `GLPI_DOWNLOAD_DIR` unset | `GLPI_DOWNLOAD_DIR` set |
+|---|---|---|
+| PNG, JPEG, GIF, WebP up to 3.5 MB | image content (the model sees it) | image content + saved |
+| Text, CSV, JSON, XML up to 200 KB | text content | text content + saved |
+| Anything else (PDF, Office, zip...) | listed with a hint | saved, path returned |
+
+At most 10 images are returned inline per call; files over 50 MB are
+skipped. `inline: false` only saves; `save: false` only returns inline.
+Every call starts with a JSON summary: id, file name, MIME type, size, path
+and, per document, an `error` instead of failing the whole call.
+
+**Permissions: the REST API is stricter than the web UI.** In the web
+interface a technician opens a ticket's attachments through
+`document.send.php`, which only checks that they can see the ticket. The
+REST API treats a Document as an item of its own and requires **READ on
+Documents** in the active profile: without it every download fails with
+`403 ERROR_RIGHT_MISSING`, even for files the same account opens in the
+browser. Grant it in **Administration > Profiles > (profile) > Management >
+Documents > Read** (only Read is needed), then start a new session (restart
+or reconnect the MCP server: rights are loaded at `initSession`). Or switch
+to a profile that already has it with `glpi_set_active_profile`.
 
 **Correcting the timeline.** Followups, tasks and solutions are edited or
 removed with the generic tools (ids from `glpi_get_ticket_timeline`):
@@ -716,7 +792,7 @@ The 37 other v3 names are unchanged v4 tools.
 
 ## Security notes
 
-- **Writes change production data.** `GLPI_READ_ONLY=1` registers only the 22
+- **Writes change production data.** `GLPI_READ_ONLY=1` registers only the 23
   read-only tools and the 2 session switches (`glpi_set_active_entity`,
   `glpi_set_active_profile`: they change the session context, not GLPI
   data); write calls then fail at protocol level. Without it, every
@@ -735,6 +811,10 @@ The 37 other v3 names are unchanged v4 tools.
   `MCP_HTTP_ALLOWED_HOSTS`; host validation is off when not bound to
   loopback. The server warns at startup when HTTP runs without
   `GLPI_READ_ONLY`.
+- **Downloads** are written only inside `GLPI_DOWNLOAD_DIR`: file names
+  from GLPI are reduced to a bare name (no directories, no control or
+  reserved characters) and prefixed with the document id. Point it at a
+  dedicated directory. Downloaded files are untrusted content.
 - **Uploads.** `file_path` is read only inside `GLPI_UPLOAD_DIR` (real path,
   symlinks resolved, regular files only, 20 MB max). Point it at a dedicated
   directory, never at a home directory.
@@ -746,7 +826,7 @@ The 37 other v3 names are unchanged v4 tools.
 ## Development
 
 ```bash
-git clone https://github.com/GMS64260/mcp-glpi.git
+git clone https://github.com/robertocjunior/mcp-glpi.git
 cd mcp-glpi
 npm install
 npm run build        # tsc -> dist/
@@ -759,10 +839,15 @@ npm start            # node dist/index.js (stdio); npm start -- --http for HTTP
 ```
 
 `npm run measure` builds the catalogue in-process and prints its size, the
-largest tools and where the characters go. Today: 48 tools, 27,303
-characters (about 7.6k tokens); 24 tools and 13,399 characters with
+largest tools and where the characters go. Today: 49 tools, 27,969
+characters (about 7.8k tokens); 25 tools and 14,065 characters with
 `GLPI_READ_ONLY=1`; instructions 2,474 characters. `test/server.test.ts` pins
 the ceilings.
+
+In this fork, `npm install` from git runs `prepare` (the build), which is
+what makes `npx github:robertocjunior/mcp-glpi` work. The publishing
+workflow below is upstream's and is not used here: the `mcp-glpi` name on
+npm belongs to upstream.
 
 CI (`.github/workflows/ci.yml`) builds, lints and tests on Node 20 and 22,
 and checks the catalogue ceilings. Publishing (`publish.yml`) runs when a
@@ -807,10 +892,13 @@ Layout: `src/index.ts` (CLI, configuration, transports), `src/lib.ts`
 
 ## License and links
 
-MIT, see [LICENSE](./LICENSE).
+MIT, see [LICENSE](./LICENSE). The original copyright notice is kept as the
+license requires; changes in this fork are under the same license.
 
-- [npm package](https://www.npmjs.com/package/mcp-glpi)
-- [Issues](https://github.com/GMS64260/mcp-glpi/issues)
+- [This fork](https://github.com/robertocjunior/mcp-glpi) and its
+  [issues](https://github.com/robertocjunior/mcp-glpi/issues)
+- [Upstream: GMS64260/mcp-glpi](https://github.com/GMS64260/mcp-glpi)
+  ([npm package](https://www.npmjs.com/package/mcp-glpi))
 - [GLPI](https://glpi-project.org/) and its
   [REST API documentation](https://github.com/glpi-project/glpi/blob/main/apirest.md)
 - [Model Context Protocol](https://modelcontextprotocol.io/)

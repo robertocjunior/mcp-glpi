@@ -1368,6 +1368,26 @@ export class GlpiClient {
   }
 
   /**
+   * Download the file of a Document (GET /Document/:id with
+   * `Accept: application/octet-stream`). Needs READ on Documents in the
+   * active profile: the web UI lets a technician open the attachments of a
+   * ticket they can see, the REST API does not.
+   */
+  async downloadDocument(id: number): Promise<{
+    id: number;
+    name: string;
+    filename: string;
+    mime: string;
+    data: Uint8Array;
+  }> {
+    const meta = await this.getItem<Record<string, unknown>>('Document', id, { expand_dropdowns: false });
+    const { data, headers } = await this.http.request<Uint8Array>(`Document/${id}`, { binary: true });
+    const filename = String(meta.filename || meta.name || `document_${id}`);
+    const mime = String(meta.mime || headers.get('content-type')?.split(';')[0] || 'application/octet-stream');
+    return { id, name: String(meta.name ?? filename), filename, mime, data };
+  }
+
+  /**
    * Attach an existing document (by id) to a ticket via Document_Item.
    * Use this after uploading the file via /Document.
    */

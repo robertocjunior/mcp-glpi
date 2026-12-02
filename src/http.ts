@@ -169,12 +169,20 @@ export interface RequestOptions {
   sessionToken?: string;
   /** Capture response headers in the result. */
   withHeaders?: boolean;
+  /**
+   * Read a successful body as raw bytes (`data` is a Uint8Array) and send this
+   * Accept header (default application/octet-stream). Error bodies are still
+   * decoded as text, so GLPI error codes keep working.
+   */
+  binary?: boolean | { accept?: string };
 }
 
 interface FetchedResponse {
   response: Response;
-  /** Body, read inside the timed region. */
+  /** Body, read inside the timed region (error bodies always as text). */
   body: string;
+  /** Raw body of a successful binary request. */
+  bytes?: Uint8Array;
 }
 
 export interface RequestResult<T> {
@@ -339,13 +347,16 @@ export class GlpiHttp {
    * fetch + body read under one timer and one concurrency slot, so a server
    * that sends headers then stalls the body cannot hang the caller forever.
    */
-  private async fetchWithTimeout(url: string, init: RequestInit): Promise<FetchedResponse> {
+  private async fetchWithTimeout(url: string, init: RequestInit, binary = false): Promise<FetchedResponse> {
     const timeoutMs = this.config.timeoutMs ?? 15000;
     await this.slots.acquire();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(url, { ...init, signal: controller.signal });
+      if (binary && response.ok) {
+        return { response, body: '', bytes: new Uint8Array(await response.arrayBuffer()) };
+      }
       const body = await response.text();
       return { response, body };
     } catch (err) {
@@ -379,6 +390,11 @@ export class GlpiHttp {
     if (explicitToken) headers['Session-Token'] = explicitToken;
     else if (this.sessionToken && !options.authHeader) headers['Session-Token'] = this.sessionToken;
     if (options.authHeader) headers['Authorization'] = options.authHeader;
+    const binary = options.binary !== undefined && options.binary !== false;
+    if (binary) {
+      headers['Accept'] =
+        (typeof options.binary === 'object' && options.binary.accept) || 'application/octet-stream';
+    }
 
     const queryString = this.buildQuery(options.query);
     const fullUrl = `${this.config.url}/apirest.php/${path}${queryString ? '?' + queryString : ''}`;
@@ -399,7 +415,7 @@ export class GlpiHttp {
       const usedToken = headers['Session-Token'];
       let fetched: FetchedResponse;
       try {
-        fetched = await this.fetchWithTimeout(fullUrl, init);
+        fetched = await this.fetchWithTimeout(fullUrl, init, binary);
       } catch (err) {
         const retryable = idempotent
           ? true
@@ -416,6 +432,7 @@ export class GlpiHttp {
       const { response, body } = fetched;
 
       if (response.ok) {
+        if (binary) return { data: (fetched.bytes ?? new Uint8Array()) as T, headers: response.headers, status: response.status };
         return { data: parseJson<T>(body), headers: response.headers, status: response.status };
       }
 

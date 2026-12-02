@@ -41,6 +41,7 @@ import {
   verbose,
 } from './common.js';
 import { resolveSearchSort, searchEnvelope } from './search-rows.js';
+import { downloadDocument } from './documents.js';
 
 const invalid = (message: string) => new ArgumentError(message);
 
@@ -687,4 +688,5 @@ export const TICKET_TOOLS: ToolDef[] = [
   setValidationStatus,
   uploadDocument,
   attachDocument,
+  downloadDocument,
 ];

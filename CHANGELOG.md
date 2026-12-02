@@ -1,5 +1,35 @@
 # Changelog
 
+## 4.4.0 — 2026-12-02 (fork: robertocjunior/mcp-glpi)
+
+Attachments and pasted images can be read. One new tool: 49 tools, 27,969
+characters (ceiling raised from 27,500 to 28,200); 14,065 with
+`GLPI_READ_ONLY=1` (ceiling raised from 13,500 to 14,200). Checked against a
+live GLPI 11.0.13.
+
+### Added
+
+- **`glpi_download_document`** (read-only, `tickets` toolset): the file of
+  one Document (`document_id`), or of every Document linked to a Ticket,
+  Change or Problem (`ticket_id` + `itemtype`). Images (PNG, JPEG, GIF,
+  WebP, up to 3.5 MB, 10 per call) come back as MCP image content, text
+  files up to 200 KB as text; with **`GLPI_DOWNLOAD_DIR`** every file is also
+  saved there and its path returned. Per-document errors are reported in the
+  summary instead of failing the call.
+- `GlpiClient.downloadDocument(id)` and a `binary` option on
+  `GlpiHttp.request`: the body is read as bytes and sent with
+  `Accept: application/octet-stream`, while error bodies are still decoded
+  so GLPI error codes, re-authentication and retries keep working.
+- `prepare` script, so the fork installs from git
+  (`npx -y github:robertocjunior/mcp-glpi`).
+
+### Documented
+
+- Why a technician who opens attachments in the web UI gets
+  `403 ERROR_RIGHT_MISSING` from the API (the REST API needs READ on
+  Documents in the profile, the web UI only checks the ticket), and how to
+  grant it.
+
 ## 4.3.0 — 2026-11-26
 
 Issue #21: what a management review needs to read and write around tickets,
