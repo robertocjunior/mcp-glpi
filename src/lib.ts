@@ -21,6 +21,8 @@ export type { SearchOption, SearchOptionsCatalogue } from './search-options.js';
 export {
   SERVER_VERSION,
   INSTRUCTIONS,
+  buildInstructions,
+  instanceInstructions,
   ALL_TOOLS,
   ALL_ALIASES,
   createMcpServer,

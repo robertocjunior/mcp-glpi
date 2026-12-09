@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (fork: robertocjunior/mcp-glpi)
+
+### Added
+
+- **`GLPI_ALIASES`**: names users give the GLPI (comma-separated). The server
+  instructions now end with a line naming the host of `GLPI_URL` and these
+  aliases, and saying that links such as `.../front/ticket.form.php?id=N`
+  are Ticket N. The client recognises the GLPI by name or link with no tool
+  call and no web fetch. `buildInstructions(env)` and
+  `instanceInstructions(env)` are exported; `createMcpServer` takes an
+  `instructions` option (default `buildInstructions(process.env)`).
+
 ## 4.4.0 — 2026-12-02 (fork: robertocjunior/mcp-glpi)
 
 Attachments and pasted images can be read. One new tool: 49 tools, 27,969

@@ -53,6 +53,34 @@ Text fields come as plain text cut at max_content_chars (default 2000, 0 = no ca
 Write tools (create, update, delete, add, assign, link, merge, set, upload) change production data: confirm with the user first. Deletes go to the trash; purge=true is permanent and needs confirm_id equal to id.`;
 
 /**
+ * Line added to the instructions so the client recognises this GLPI by the
+ * names its users give it and by its links, without a tool call: the host of
+ * GLPI_URL, plus GLPI_ALIASES (comma-separated). Empty when neither is set.
+ */
+export function instanceInstructions(env: NodeJS.ProcessEnv = process.env): string {
+  let host = '';
+  try {
+    if (env.GLPI_URL) host = new URL(env.GLPI_URL).host;
+  } catch {
+    // parseGlpiConfig reports an invalid GLPI_URL.
+  }
+  const aliases = (env.GLPI_ALIASES ?? '')
+    .split(',')
+    .map((a) => a.trim())
+    .filter((a) => a && a.toLowerCase() !== host.toLowerCase());
+  if (!host && aliases.length === 0) return '';
+  const names = aliases.length ? ` Users also call it: ${[...new Set(aliases)].join(', ')}.` : '';
+  const site = host ? ` (${host})` : '';
+  return `This server IS the user's GLPI${site}.${names} A message naming it or pasting a link to it is about this GLPI: use these tools, never fetch the web page (it needs a login). Links: .../front/ticket.form.php?id=N is Ticket N; <itemtype>.form.php?id=N is that itemtype (change: Change, problem: Problem, computer: Computer).`;
+}
+
+/** INSTRUCTIONS, followed by the instance line when there is one. */
+export function buildInstructions(env: NodeJS.ProcessEnv = process.env): string {
+  const instance = instanceInstructions(env);
+  return instance ? `${INSTRUCTIONS}\n${instance}` : INSTRUCTIONS;
+}
+
+/**
  * Startup note naming the prompts that `options` leaves without one of their
  * tools (printed once by the CLI; createMcpServer runs per HTTP request).
  */
@@ -65,12 +93,14 @@ export interface CreateMcpServerOptions {
   options?: ServerOptions;
   tools?: readonly ToolDef[];
   aliases?: readonly AliasDef[];
+  /** Server instructions; default: buildInstructions(process.env). */
+  instructions?: string;
 }
 
-export function createMcpServer({ client, options = {}, tools = ALL_TOOLS, aliases = ALL_ALIASES }: CreateMcpServerOptions): McpServer {
+export function createMcpServer({ client, options = {}, tools = ALL_TOOLS, aliases = ALL_ALIASES, instructions = buildInstructions() }: CreateMcpServerOptions): McpServer {
   const server = new McpServer(
     { name: 'mcp-glpi', version: SERVER_VERSION },
-    { instructions: INSTRUCTIONS, capabilities: { tools: {}, resources: {} } }
+    { instructions, capabilities: { tools: {}, resources: {} } }
   );
   const selection = registerAll(server, { client, options }, tools, aliases, options);
   registerResources(server, client, options);

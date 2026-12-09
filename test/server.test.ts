@@ -15,7 +15,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { McpError } from '@modelcontextprotocol/sdk/types.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { GlpiClient } from '../src/glpi-client.js';
-import { ALL_ALIASES, ALL_TOOLS, INSTRUCTIONS, SERVER_VERSION, createMcpServer } from '../src/server.js';
+import { ALL_ALIASES, ALL_TOOLS, INSTRUCTIONS, SERVER_VERSION, buildInstructions, createMcpServer, instanceInstructions } from '../src/server.js';
 import { SHARED_PARAMS } from '../src/tools/common.js';
 import { UPDATE_FIELDS } from '../src/tools/items.js';
 import { annotationsOf, parseRegistryOptions, slimJsonSchema, type RegistryOptions, type ToolDef } from '../src/tools/registry.js';
@@ -775,4 +775,16 @@ test('glpi_search_tickets reports an unresolvable "me" and retries on the next c
   await client.callTool({ name: 'glpi_search_tickets', arguments: { assigned_user_id: 'me' } });
   assert.equal(calls.filter((c) => c.path === 'search/Ticket')[0].query.get('criteria[0][value]'), '9');
   await close();
+});
+
+test('instance line: GLPI_URL host and GLPI_ALIASES reach the instructions', () => {
+  assert.equal(buildInstructions({}), INSTRUCTIONS);
+  const line = instanceInstructions({ GLPI_URL: 'https://help.example.com/', GLPI_ALIASES: ' helpdesk, Help Desk ,,help.example.com, helpdesk' });
+  assert.match(line, /\(help\.example\.com\)/);
+  assert.match(line, /Users also call it: helpdesk, Help Desk\./);
+  assert.match(line, /ticket\.form\.php\?id=N is Ticket N/);
+  assert.doesNotMatch(instanceInstructions({ GLPI_URL: 'https://help.example.com' }), /also call/);
+  assert.equal(instanceInstructions({ GLPI_URL: 'not a url' }), '');
+  const full = buildInstructions({ GLPI_URL: 'https://help.example.com', GLPI_ALIASES: 'helpdesk' });
+  assert.ok(full.startsWith(INSTRUCTIONS) && full.length < 3000, `${full.length} chars`);
 });

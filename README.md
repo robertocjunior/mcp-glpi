@@ -154,6 +154,7 @@ See [Security notes](#security-notes) before exposing the port.
 | Variable | Default | Description |
 |---|---|---|
 | `GLPI_URL` | required | Base URL of GLPI, without `/apirest.php` |
+| `GLPI_ALIASES` | none | Comma-separated names users give this GLPI (e.g. `helpdesk, Help Desk`). Added with the host of `GLPI_URL` to the server instructions, so the client knows those names and pasted links (`.../front/ticket.form.php?id=N` = Ticket N) mean this server, without a tool call or a web fetch |
 | `GLPI_APP_TOKEN` | none | API client token (**Setup > General > API**), if the API client has one |
 | `GLPI_USER_TOKEN` | none | User API token. Either this or `GLPI_USERNAME` + `GLPI_PASSWORD` is required |
 | `GLPI_USERNAME`, `GLPI_PASSWORD` | none | Login and password (basic auth on `initSession`) when no user token is set |
