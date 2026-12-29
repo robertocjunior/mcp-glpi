@@ -27,6 +27,28 @@ let serverOptions: ServerOptions;
 let runningHttpServer: { close: () => Promise<void> } | undefined;
 let shuttingDown = false;
 
+/** The eager login started at launch; settles when it succeeds or fails. */
+let startupSession: Promise<void> | undefined;
+
+/** How long shutdown waits for a login still in flight, so it can be closed. */
+const STARTUP_SESSION_GRACE_MS = 2000;
+
+/**
+ * Open the GLPI session eagerly, but don't die if GLPI is momentarily
+ * unreachable: the HTTP layer re-authenticates lazily on first request.
+ */
+async function openStartupSession(): Promise<void> {
+  try {
+    await client.initSession();
+    console.error('GLPI session initialized');
+  } catch (error) {
+    console.error(
+      `Warning: could not reach GLPI at startup (${error instanceof Error ? error.message : error}). ` +
+        'The session will be established on the first request.'
+    );
+  }
+}
+
 async function shutdown(reason: string) {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -35,6 +57,13 @@ async function shutdown(reason: string) {
     await runningHttpServer?.close();
   } catch (error) {
     console.error('Warning: HTTP server close failed:', error instanceof Error ? error.message : error);
+  }
+  // A login still in flight has no token to close yet: give it a moment.
+  if (startupSession) {
+    await Promise.race([
+      startupSession,
+      new Promise((resolve) => setTimeout(resolve, STARTUP_SESSION_GRACE_MS)),
+    ]);
   }
   try {
     await client.killSession();
@@ -107,21 +136,13 @@ async function main() {
     if (promptNote) console.error(promptNote);
     client = new GlpiClient(config);
 
-    // Try to open the session eagerly, but don't die if GLPI is momentarily
-    // unreachable: the HTTP layer re-authenticates lazily on first request.
-    try {
-      await client.initSession();
-      console.error('GLPI session initialized');
-    } catch (error) {
-      console.error(
-        `Warning: could not reach GLPI at startup (${error instanceof Error ? error.message : error}). ` +
-          'The session will be established on the first request.'
-      );
-    }
-
     if (transportConfig.mode === 'http') {
+      await openStartupSession();
       await startHttpTransport(transportConfig.http);
     } else {
+      // Answer the MCP handshake without waiting for GLPI: clients drop a stdio
+      // server that is slow to start. Requests share the login in flight.
+      startupSession = openStartupSession();
       await startStdioTransport();
     }
 

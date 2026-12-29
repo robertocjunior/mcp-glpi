@@ -12,6 +12,13 @@
   `instanceInstructions(env)` are exported; `createMcpServer` takes an
   `instructions` option (default `buildInstructions(process.env)`).
 
+### Fixed
+
+- **stdio startup no longer waits for the GLPI login**: the MCP handshake is
+  answered at once and the session opens in the background, so a slow GLPI
+  cannot push the client past its connection timeout. Requests made meanwhile
+  share the login in flight, and shutdown closes a session still opening.
+
 ## 4.4.0 — 2026-12-02 (fork: robertocjunior/mcp-glpi)
 
 Attachments and pasted images can be read. One new tool: 49 tools, 27,969
